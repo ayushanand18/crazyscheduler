@@ -1,9 +1,9 @@
-package scheduler
+package types
 
 import (
 	"time"
 
-	"github.com/ayushanand18/realtime-news-service/common/pkg/queue"
+	"github.com/ayushanand18/crazyqueue/pkg/queue"
 )
 
 type ScheduleAtRequest struct {

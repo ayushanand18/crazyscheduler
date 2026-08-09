@@ -1,4 +1,4 @@
-package backend
+package backends
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ayushanand18/crazyscheduler/pkg/scheduler/types"
 )
 
 type diskSchedulerBackend struct {
@@ -16,7 +18,7 @@ type diskSchedulerBackend struct {
 	claimedDir string
 }
 
-func newDiskSchedulerBackend(storageDir string) (SchedulerBackend, error) {
+func NewDiskSchedulerBackend(storageDir string) (types.SchedulerBackend, error) {
 	pendingDir := filepath.Join(storageDir, "pending")
 	claimedDir := filepath.Join(storageDir, "claimed")
 
@@ -56,7 +58,7 @@ func (b *diskSchedulerBackend) recoverClaimed() error {
 	return nil
 }
 
-func (b *diskSchedulerBackend) Add(_ context.Context, item ScheduledItem) error {
+func (b *diskSchedulerBackend) Add(_ context.Context, item types.ScheduledItem) error {
 	data, err := json.Marshal(item)
 	if err != nil {
 		return err
@@ -69,14 +71,14 @@ func (b *diskSchedulerBackend) Add(_ context.Context, item ScheduledItem) error 
 	return os.WriteFile(path, data, 0644)
 }
 
-func (b *diskSchedulerBackend) PopDue(_ context.Context, now time.Time, limit int) ([]ScheduledItem, error) {
+func (b *diskSchedulerBackend) PopDue(_ context.Context, now time.Time, limit int) ([]types.ScheduledItem, error) {
 	entries, err := os.ReadDir(b.pendingDir)
 	if err != nil {
 		return nil, err
 	}
 
 	nowNs := now.UnixNano()
-	items := make([]ScheduledItem, 0, limit)
+	items := make([]types.ScheduledItem, 0, limit)
 
 	for _, e := range entries {
 		if e.IsDir() || len(items) >= limit {
@@ -102,7 +104,7 @@ func (b *diskSchedulerBackend) PopDue(_ context.Context, now time.Time, limit in
 			continue
 		}
 
-		var item ScheduledItem
+		var item types.ScheduledItem
 		if jsonErr := json.Unmarshal(data, &item); jsonErr != nil {
 			continue
 		}

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ayushanand18/crazyscheduler/pkg/scheduler/types"
 	"github.com/google/uuid"
 	"github.com/hashicorp/raft"
 	raftboltdb "github.com/hashicorp/raft-boltdb/v2"
@@ -34,8 +35,8 @@ type raftScheduler struct {
 }
 
 type raftCommand struct {
-	ID      string            `json:"id"`
-	Request ScheduleAtRequest `json:"request"`
+	ID      string                  `json:"id"`
+	Request types.ScheduleAtRequest `json:"request"`
 }
 
 func NewRaftScheduler(opts RaftSchedulerOptions, inner Scheduler) (Scheduler, error) {
@@ -95,10 +96,10 @@ func NewRaftScheduler(opts RaftSchedulerOptions, inner Scheduler) (Scheduler, er
 	return rs, nil
 }
 
-func (s *raftScheduler) ScheduleAt(ctx context.Context, req ScheduleAtRequest) (ScheduledAtResponse, error) {
+func (s *raftScheduler) ScheduleAt(ctx context.Context, req types.ScheduleAtRequest) (types.ScheduledAtResponse, error) {
 	if s.raft.State() != raft.Leader {
 		leaderAddr, leaderID := s.raft.LeaderWithID()
-		return ScheduledAtResponse{}, fmt.Errorf("not leader, leader is %s at %s", leaderID, leaderAddr)
+		return types.ScheduledAtResponse{}, fmt.Errorf("not leader, leader is %s at %s", leaderID, leaderAddr)
 	}
 
 	cmd := raftCommand{
@@ -108,15 +109,15 @@ func (s *raftScheduler) ScheduleAt(ctx context.Context, req ScheduleAtRequest) (
 
 	data, err := json.Marshal(cmd)
 	if err != nil {
-		return ScheduledAtResponse{}, err
+		return types.ScheduledAtResponse{}, err
 	}
 
 	future := s.raft.Apply(data, 10*time.Second)
 	if err := future.Error(); err != nil {
-		return ScheduledAtResponse{}, err
+		return types.ScheduledAtResponse{}, err
 	}
 
-	resp := future.Response().(ScheduledAtResponse)
+	resp := future.Response().(types.ScheduledAtResponse)
 	return resp, nil
 }
 
@@ -158,7 +159,7 @@ func (s *raftScheduler) Close() {
 }
 
 type schedulerFSM struct {
-	backend SchedulerBackend
+	backend types.SchedulerBackend
 }
 
 func (f *schedulerFSM) Apply(l *raft.Log) interface{} {
@@ -167,7 +168,7 @@ func (f *schedulerFSM) Apply(l *raft.Log) interface{} {
 		return err
 	}
 
-	item := ScheduledItem{
+	item := types.ScheduledItem{
 		ID:          cmd.ID,
 		ScheduledAt: cmd.Request.ScheduledAt.UTC(),
 		Message:     cmd.Request.Message,
@@ -179,7 +180,7 @@ func (f *schedulerFSM) Apply(l *raft.Log) interface{} {
 		return err
 	}
 
-	return ScheduledAtResponse{
+	return types.ScheduledAtResponse{
 		ScheduleID:  item.ID,
 		ScheduledAt: item.ScheduledAt,
 	}

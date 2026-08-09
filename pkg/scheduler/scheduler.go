@@ -4,7 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/ayushanand18/realtime-news-service/common/pkg/queue"
+	"github.com/ayushanand18/crazyqueue/pkg/queue"
+	"github.com/ayushanand18/crazyscheduler/pkg/scheduler/backends"
+	"github.com/ayushanand18/crazyscheduler/pkg/scheduler/types"
+
 	"github.com/google/uuid"
 	"github.com/rs/zerolog/log"
 )
@@ -13,7 +16,7 @@ const defaultPollInterval = 100 * time.Millisecond
 const defaultPopLimit = 100
 
 type DistributedSchedulerOptions struct {
-	BackendType  SchedulerBackendType
+	BackendType  types.SchedulerBackendType
 	Queue        queue.Queue
 	RedisAddr    string
 	StorageDir   string
@@ -21,7 +24,7 @@ type DistributedSchedulerOptions struct {
 }
 
 type distributedScheduler struct {
-	backend      SchedulerBackend
+	backend      types.SchedulerBackend
 	q            queue.Queue
 	pollInterval time.Duration
 	stopChan     chan struct{}
@@ -32,32 +35,32 @@ func NewDistributedScheduler(opts DistributedSchedulerOptions) (Scheduler, error
 		opts.PollInterval = defaultPollInterval
 	}
 
-	var backend SchedulerBackend
+	var bknd types.SchedulerBackend
 	var err error
 
 	switch opts.BackendType {
-	case SchedulerBackendTypeRedis:
-		backend, err = newRedisSchedulerBackend(opts.RedisAddr)
+	case types.SchedulerBackendTypeRedis:
+		bknd, err = backends.NewRedisSchedulerBackend(opts.RedisAddr)
 		if err != nil {
 			return nil, err
 		}
-	case SchedulerBackendTypeDisk:
-		backend, err = newDiskSchedulerBackend(opts.StorageDir)
+	case types.SchedulerBackendTypeDisk:
+		bknd, err = backends.NewDiskSchedulerBackend(opts.StorageDir)
 		if err != nil {
 			return nil, err
 		}
 	}
 
 	return &distributedScheduler{
-		backend:      backend,
+		backend:      bknd,
 		q:            opts.Queue,
 		pollInterval: opts.PollInterval,
 		stopChan:     make(chan struct{}),
 	}, nil
 }
 
-func (s *distributedScheduler) ScheduleAt(ctx context.Context, req ScheduleAtRequest) (ScheduledAtResponse, error) {
-	item := ScheduledItem{
+func (s *distributedScheduler) ScheduleAt(ctx context.Context, req types.ScheduleAtRequest) (types.ScheduledAtResponse, error) {
+	item := types.ScheduledItem{
 		ID:          uuid.New().String(),
 		ScheduledAt: req.ScheduledAt.UTC(),
 		Message:     req.Message,
@@ -65,10 +68,10 @@ func (s *distributedScheduler) ScheduleAt(ctx context.Context, req ScheduleAtReq
 	}
 
 	if err := s.backend.Add(ctx, item); err != nil {
-		return ScheduledAtResponse{}, err
+		return types.ScheduledAtResponse{}, err
 	}
 
-	return ScheduledAtResponse{
+	return types.ScheduledAtResponse{
 		ScheduleID:  item.ID,
 		ScheduledAt: item.ScheduledAt,
 	}, nil
